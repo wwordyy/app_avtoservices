@@ -1,0 +1,2 @@
+ALTER TABLE "users" ADD COLUMN "banned_at" TIMESTAMP(6);
+ALTER TABLE "users" ADD COLUMN "ban_reason" VARCHAR(500);

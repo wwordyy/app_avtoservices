@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-brand-50: var(--color-yellow-50);
+  --color-brand-100: var(--color-yellow-100);
+  --color-brand-500: var(--color-yellow-400);
+  --color-brand-600: var(--color-yellow-500);
+  --color-brand-700: var(--color-yellow-600);
+}
+
+body {
+  @apply bg-white text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+.dark thead {
+  @apply border-slate-800 bg-slate-800 text-slate-400;
+}

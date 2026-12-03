@@ -1,0 +1,277 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Role {
+  id     Int    @id @default(autoincrement()) @map("id_role")
+  name   String @unique @db.VarChar(50)
+  access String @db.VarChar(50)
+  users  User[]
+
+  @@map("roles")
+}
+
+model Client {
+  id           Int        @id @default(autoincrement()) @map("id_client")
+  fullName     String     @map("full_name") @db.VarChar(150)
+  phone        String     @unique @db.VarChar(20)
+  email        String?    @unique @db.VarChar(100)
+  passwordHash        String     @map("password_hash") @db.VarChar(255)
+  mustChangePassword  Boolean    @default(false) @map("must_change_password")
+  bannedAt            DateTime?  @map("banned_at") @db.Timestamp(6)
+  banReason           String?    @map("ban_reason") @db.VarChar(500)
+  theme               String     @default("light") @db.VarChar(10)
+  pdConsentAt         DateTime?  @map("pd_consent_at") @db.Timestamp(6)
+  createdAt           DateTime   @default(now()) @map("created_at") @db.Timestamp(6)
+  cars                Car[]
+  auditLogs    AuditLog[]
+
+  @@map("clients")
+}
+
+model ServiceCategory {
+  id       Int       @id @default(autoincrement()) @map("id_category")
+  name     String    @unique @db.VarChar(100)
+  services Service[]
+
+  @@map("service_categories")
+}
+
+model Part {
+  id             Int             @id @default(autoincrement()) @map("id_part")
+  article        String          @unique @db.VarChar(50)
+  name           String          @db.VarChar(150)
+  unit           String          @db.VarChar(20)
+  stockQty       Int             @default(0) @map("stock_qty")
+  reservedQty    Int             @default(0) @map("reserved_qty")
+  minStock       Int             @default(0) @map("min_stock")
+  price          Decimal         @db.Decimal(10, 2)
+  workOrderItems WorkOrderItem[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("parts")
+}
+
+model Supplier {
+  id             Int             @id @default(autoincrement()) @map("id_supplier")
+  name           String          @db.VarChar(150)
+  contactName    String?         @map("contact_name") @db.VarChar(150)
+  phone          String?         @db.VarChar(16)
+  purchaseOrders PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model ServiceBay {
+  id         Int         @id @default(autoincrement()) @map("id_bay")
+  name       String      @unique @db.VarChar(50)
+  status     String      @default("свободен") @db.VarChar(20)
+  workOrders WorkOrder[]
+
+  @@map("service_bays")
+}
+
+model User {
+  id           Int         @id @default(autoincrement()) @map("id_user")
+  fullName     String      @map("full_name") @db.VarChar(150)
+  login        String      @unique @db.VarChar(50)
+  passwordHash       String      @map("password_hash") @db.VarChar(255)
+  mustChangePassword Boolean     @default(false) @map("must_change_password")
+  bannedAt           DateTime?   @map("banned_at") @db.Timestamp(6)
+  banReason          String?     @map("ban_reason") @db.VarChar(500)
+  roleId             Int         @map("role_id")
+  theme              String      @default("light") @db.VarChar(10)
+  pdConsentAt  DateTime?   @map("pd_consent_at") @db.Timestamp(6)
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamp(6)
+  role         Role        @relation(fields: [roleId], references: [id])
+  mechanic     Mechanic?
+  auditLogs    AuditLog[]
+  backups      BackupLog[]
+
+  @@map("users")
+}
+
+model Car {
+  id          Int         @id @default(autoincrement()) @map("id_car")
+  clientId    Int         @map("client_id")
+  vin         String      @unique @db.VarChar(17)
+  plateNumber String      @map("plate_number") @db.VarChar(15)
+  makeModel   String      @map("make_model") @db.VarChar(100)
+  mileage     Int         @default(0)
+  photoUrl    String?     @map("photo_url") @db.VarChar(500)
+  client      Client      @relation(fields: [clientId], references: [id])
+  workOrders  WorkOrder[]
+
+  @@index([plateNumber])
+  @@map("cars")
+}
+
+model Service {
+  id         Int             @id @default(autoincrement()) @map("id_service")
+  name       String          @db.VarChar(150)
+  normHours  Decimal         @map("norm_hours") @db.Decimal(4, 2)
+  price      Decimal         @db.Decimal(10, 2)
+  categoryId Int             @map("category_id")
+  category   ServiceCategory @relation(fields: [categoryId], references: [id])
+  items      WorkOrderItem[]
+
+  @@map("services")
+}
+
+model Mechanic {
+  id             Int         @id @default(autoincrement()) @map("id_mechanic")
+  userId         Int         @unique @map("user_id")
+  specialization String?     @db.VarChar(100)
+  ratePerHour    Decimal     @map("rate_per_hour") @db.Decimal(10, 2)
+  user           User        @relation(fields: [userId], references: [id])
+  workOrders     WorkOrder[]
+
+  @@map("mechanics")
+}
+
+model WorkOrder {
+  id              Int                 @id @default(autoincrement()) @map("id_work_order")
+  carId           Int                 @map("car_id")
+  mechanicId      Int?                @map("mechanic_id")
+  bayId           Int?                @map("bay_id")
+  status          String              @default("записан") @db.VarChar(20)
+  approvalStatus  String              @default("не отправлена") @map("approval_status") @db.VarChar(20)
+  discountPercent Decimal             @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  totalAmount     Decimal             @default(0) @map("total_amount") @db.Decimal(10, 2)
+  scheduledAt     DateTime            @map("scheduled_at") @db.Timestamp(6)
+  complaint       String?
+  damageNotes     String?             @map("damage_notes")
+  actFile         String?             @map("act_file") @db.VarChar(255)
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamp(6)
+  closedAt        DateTime?           @map("closed_at") @db.Timestamp(6)
+  car             Car                 @relation(fields: [carId], references: [id])
+  mechanic        Mechanic?           @relation(fields: [mechanicId], references: [id], onDelete: Restrict)
+  bay             ServiceBay?         @relation(fields: [bayId], references: [id], onDelete: Restrict)
+  items           WorkOrderItem[]
+  payment         Payment?
+  approvals       WorkOrderApproval[]
+
+  @@map("work_orders")
+}
+
+model WorkOrderItem {
+  id          Int       @id @default(autoincrement()) @map("id_item")
+  workOrderId Int       @map("work_order_id")
+  serviceId   Int?      @map("service_id")
+  partId      Int?      @map("part_id")
+  quantity    Int
+  price       Decimal   @db.Decimal(10, 2)
+  isReserved  Boolean   @default(false) @map("is_reserved")
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+  service     Service?  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  part        Part?     @relation(fields: [partId], references: [id], onDelete: Restrict)
+
+  @@map("work_order_items")
+}
+
+model Payment {
+  id          Int       @id @default(autoincrement()) @map("id_payment")
+  workOrderId Int       @unique @map("work_order_id")
+  amount      Decimal   @db.Decimal(10, 2)
+  method      String    @db.VarChar(20)
+  paidAt      DateTime  @default(now()) @map("paid_at") @db.Timestamp(6)
+  receiptFile String    @map("receipt_file") @db.VarChar(255)
+  workOrder   WorkOrder @relation(fields: [workOrderId], references: [id])
+
+  @@map("payments")
+}
+
+model PurchaseOrder {
+  id          Int       @id @default(autoincrement()) @map("id_purchase")
+  supplierId  Int       @map("supplier_id")
+  partId      Int       @map("part_id")
+  quantity    Int
+  receivedQty Int       @default(0) @map("received_qty")
+  status      String    @default("заказан") @db.VarChar(20)
+  orderedAt   DateTime  @default(now()) @map("ordered_at") @db.Timestamp(6)
+  receivedAt  DateTime? @map("received_at") @db.Timestamp(6)
+  supplier    Supplier  @relation(fields: [supplierId], references: [id])
+  part        Part      @relation(fields: [partId], references: [id])
+
+  @@map("purchase_orders")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement()) @map("id_log")
+  userId    Int?     @map("user_id")
+  clientId  Int?     @map("client_id")
+  action    String   @db.VarChar(20)
+  entity    String   @db.VarChar(50)
+  entityId  Int?     @map("entity_id")
+  oldValue  Json?    @map("old_value")
+  newValue  Json?    @map("new_value")
+  ip        String?  @db.Inet
+  userAgent String?  @map("user_agent") @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  client    Client?  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@map("audit_log")
+}
+
+model WorkOrderApproval {
+  id            Int       @id @default(autoincrement()) @map("id_approval")
+  workOrderId   Int       @map("work_order_id")
+  version       Int
+  totalAmount   Decimal   @map("total_amount") @db.Decimal(10, 2)
+  itemsSnapshot Json      @map("items_snapshot")
+  status        String    @default("отправлена") @db.VarChar(20)
+  sentAt        DateTime  @default(now()) @map("sent_at") @db.Timestamp(6)
+  decidedAt     DateTime? @map("decided_at") @db.Timestamp(6)
+  comment       String?   @db.VarChar(200)
+  workOrder     WorkOrder @relation(fields: [workOrderId], references: [id], onDelete: Cascade)
+
+  @@unique([workOrderId, version])
+  @@map("work_order_approvals")
+}
+
+model BackupLog {
+  id          Int       @id @default(autoincrement()) @map("id_backup")
+  kind        String    @db.VarChar(20)
+  status      String    @default("running") @db.VarChar(20)
+  fileName    String?   @map("file_name") @db.VarChar(255)
+  sizeMb      Decimal?  @map("size_mb") @db.Decimal(10, 2)
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamp(6)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamp(6)
+  initiatedBy Int?      @map("initiated_by")
+  comment     String?   @db.VarChar(255)
+  initiator   User?     @relation(fields: [initiatedBy], references: [id], onDelete: Restrict)
+
+  @@map("backup_log")
+}
+
+model AppSetting {
+  key   String @id @db.VarChar(50)
+  value String @db.VarChar(100)
+
+  @@map("app_settings")
+}
+
+model StoredFile {
+  name      String   @id @db.VarChar(255)
+  content   Bytes
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+
+  @@map("stored_files")
+}
+
+model AppLog {
+  id      BigInt   @id @default(autoincrement()) @map("id_log")
+  at      DateTime @default(now()) @db.Timestamp(6)
+  level   String   @db.VarChar(10)
+  message String   @db.VarChar(500)
+  extra   Json?
+
+  @@index([at])
+  @@map("app_logs")
+}

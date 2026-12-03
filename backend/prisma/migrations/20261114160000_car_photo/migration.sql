@@ -1,0 +1,1 @@
+ALTER TABLE "cars" ADD COLUMN "photo_url" VARCHAR(500);
