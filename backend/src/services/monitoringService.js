@@ -16,18 +16,45 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+let ioUsesByteColumns = null;
+
 async function readIo() {
-  const [row] = await prisma.$queryRaw`
-    SELECT
-      coalesce(sum(reads * op_bytes), 0)::bigint AS read_bytes,
-      coalesce(sum(writes * op_bytes), 0)::bigint AS write_bytes
-    FROM pg_stat_io
-  `;
-  return {
-    at: Date.now(),
-    readBytes: toNumber(row.read_bytes) ?? 0,
-    writeBytes: toNumber(row.write_bytes) ?? 0,
-  };
+  try {
+    if (ioUsesByteColumns == null) {
+      const [probe] = await prisma.$queryRaw`
+        SELECT EXISTS (
+          SELECT 1
+          FROM pg_attribute
+          WHERE attrelid = 'pg_stat_io'::regclass
+            AND attname = 'read_bytes'
+            AND NOT attisdropped
+        ) AS has_bytes
+      `;
+      ioUsesByteColumns = Boolean(probe.has_bytes);
+    }
+
+    const [row] = ioUsesByteColumns
+      ? await prisma.$queryRaw`
+          SELECT
+            coalesce(sum(read_bytes), 0)::bigint AS read_bytes,
+            coalesce(sum(write_bytes), 0)::bigint AS write_bytes
+          FROM pg_stat_io
+        `
+      : await prisma.$queryRaw`
+          SELECT
+            coalesce(sum(reads * op_bytes), 0)::bigint AS read_bytes,
+            coalesce(sum(writes * op_bytes), 0)::bigint AS write_bytes
+          FROM pg_stat_io
+        `;
+    return {
+      at: Date.now(),
+      readBytes: toNumber(row.read_bytes) ?? 0,
+      writeBytes: toNumber(row.write_bytes) ?? 0,
+    };
+  } catch {
+    ioUsesByteColumns = null;
+    return { at: Date.now(), readBytes: 0, writeBytes: 0 };
+  }
 }
 
 function ratesFrom(current, previous) {
